@@ -172,6 +172,12 @@ class RB_Activator {
 
         update_option( 'rb_db_version', RB_VERSION );
 
+        // For existing installs: add category_id column if missing in services
+        $cols = $wpdb->get_col( "SHOW COLUMNS FROM {$wpdb->prefix}rb_services LIKE 'category_id'" );
+        if ( empty( $cols ) ) {
+            $wpdb->query( "ALTER TABLE {$wpdb->prefix}rb_services ADD COLUMN category_id bigint(20) UNSIGNED NOT NULL DEFAULT 0 AFTER category" );
+        }
+
         // For existing installs: add staff_id column if missing in bookings
         $cols = $wpdb->get_col( "SHOW COLUMNS FROM {$wpdb->prefix}rb_bookings LIKE 'staff_id'" );
         if ( empty( $cols ) ) {

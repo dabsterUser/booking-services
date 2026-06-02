@@ -72,7 +72,7 @@
         showStep(2);
     });
 
-    $('#rb-step-1-5 #rb-back-to-1').on('click', function() {
+    $(document).on('click', '#rb-step-1-5 #rb-back-to-1', function() {
         showStep(1);
     });
 
@@ -169,8 +169,19 @@
     $('#rb-back-to-3').on('click', function() { showStep(3); });
 
     function initStripe(pk) {
+        if (!pk) {
+            $('#rb-card-errors').text('Payment system configuration error: Stripe key is missing. Please contact support.').removeClass('rb-hidden');
+            $('#rb-pay-btn').prop('disabled', true);
+            return;
+        }
         if (state.stripe && state.cardElement) { state.cardElement.mount('#rb-card-element'); return; }
-        state.stripe = Stripe(pk);
+        try {
+            state.stripe = Stripe(pk);
+        } catch(e) {
+            $('#rb-card-errors').text('Payment system error: ' + e.message).removeClass('rb-hidden');
+            $('#rb-pay-btn').prop('disabled', true);
+            return;
+        }
         var elements = state.stripe.elements();
         state.cardElement = elements.create('card', {
             style: { base: { fontSize:'15px', color:'#1e293b', fontFamily:'-apple-system,sans-serif', '::placeholder':{color:'#94a3b8'} }, invalid:{color:'#dc2626'} }

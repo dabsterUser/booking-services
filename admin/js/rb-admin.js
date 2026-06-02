@@ -10,6 +10,14 @@
         if (!confirm($(this).data('confirm'))) e.preventDefault();
     });
 
+    // Settings: Update hint on mode change
+    $(document).on('change', '#rb_stripe_mode', function() {
+        var mode = $(this).val().toUpperCase();
+        $(this).next('.rb-hint').html('Currently using <strong>' + mode + '</strong> keys.');
+        $('#rb-stripe-status-badge').text('Checking...').css('background', '#94a3b8');
+        $('#rb-stripe-status-msg').text('');
+    });
+
     // Settings: Test Stripe Connection
     $(document).on('click', '#rb-test-stripe-btn', function() {
         var $btn = $(this);

@@ -5,18 +5,14 @@ class RB_Stripe {
 
     private static function get_secret_key() {
         $mode = get_option( 'rb_stripe_mode', 'test' );
-        if ( $mode === 'live' ) {
-            return get_option( 'rb_stripe_live_sk', '' );
-        }
-        return get_option( 'rb_stripe_test_sk', '' );
+        $sk = ( $mode === 'live' ) ? get_option( 'rb_stripe_live_sk' ) : get_option( 'rb_stripe_test_sk' );
+        return trim( (string) $sk );
     }
 
     public static function get_publishable_key() {
         $mode = get_option( 'rb_stripe_mode', 'test' );
-        if ( $mode === 'live' ) {
-            return get_option( 'rb_stripe_live_pk', '' );
-        }
-        return get_option( 'rb_stripe_test_pk', '' );
+        $pk = ( $mode === 'live' ) ? get_option( 'rb_stripe_live_pk' ) : get_option( 'rb_stripe_test_pk' );
+        return trim( (string) $pk );
     }
 
     /**

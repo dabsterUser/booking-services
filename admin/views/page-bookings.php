@@ -30,9 +30,12 @@
         <td>
             <?php
             if ($b->staff_id) {
-                global $wpdb;
-                $staff = $wpdb->get_row($wpdb->prepare("SELECT name FROM {$wpdb->prefix}rb_staff WHERE id = %d", $b->staff_id));
-                echo esc_html($staff->name ?? 'Unknown');
+                static $staff_names = [];
+                if (!isset($staff_names[$b->staff_id])) {
+                    global $wpdb;
+                    $staff_names[$b->staff_id] = $wpdb->get_var($wpdb->prepare("SELECT name FROM {$wpdb->prefix}rb_staff WHERE id = %d", $b->staff_id));
+                }
+                echo esc_html($staff_names[$b->staff_id] ?? 'Unknown');
             } else {
                 echo '<span class="rb-hint">Any</span>';
             }
