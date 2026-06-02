@@ -191,8 +191,12 @@ class RB_Ajax {
         check_ajax_referer( 'rb_admin_nonce', 'nonce' );
         if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Unauthorized' );
 
-        $mode = get_option( 'rb_stripe_mode', 'test' );
-        $sk   = ( $mode === 'live' ) ? get_option( 'rb_stripe_live_sk' ) : get_option( 'rb_stripe_test_sk' );
+        $mode = sanitize_text_field( $_POST['mode'] ?? get_option( 'rb_stripe_mode', 'test' ) );
+        $sk   = sanitize_text_field( $_POST['sk'] ?? '' );
+
+        if ( empty( $sk ) ) {
+            $sk = ( $mode === 'live' ) ? get_option( 'rb_stripe_live_sk' ) : get_option( 'rb_stripe_test_sk' );
+        }
 
         if ( empty( $sk ) ) {
             wp_send_json_error( 'Secret key is missing for ' . $mode . ' mode.' );

@@ -68,22 +68,9 @@ class RB_Booking {
         $end_ts   = strtotime( "{$date} {$biz_end}" );
         $now_ts   = time();
 
-        // Existing bookings for this service or this staff
-        $bt = $wpdb->prefix . 'rb_bookings';
-        $staff_id = absint($staff_id);
-
-        $sql = "SELECT start_time, buffer_end_time FROM {$bt}
-                WHERE booking_date = %s AND status NOT IN ('cancelled','refused')";
-
-        if ($staff_id > 0) {
-            // If specific staff selected, they must be free
-            $sql .= $wpdb->prepare(" AND (service_id = %d OR staff_id = %d)", $service_id, $staff_id);
-        } else {
-            // No specific staff, just check service-level availability (or we might want to check if ANY staff is free)
-            $sql .= $wpdb->prepare(" AND service_id = %d", $service_id);
-        }
-
-        $existing = $wpdb->get_results( $wpdb->prepare($sql, $date) );
+        // We will now rely primarily on RB_Resource::check_availability which handles both resources and staff.
+        // We do NOT filter by service-level overlapping here because multiple staff can perform the same service at once.
+        $existing = [];
 
         // Blocked times
         $blt = $wpdb->prefix . 'rb_blocked_times';

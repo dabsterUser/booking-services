@@ -72,6 +72,10 @@
         showStep(2);
     });
 
+    $('#rb-step-1-5 #rb-back-to-1').on('click', function() {
+        showStep(1);
+    });
+
     /* ── Step 2: Date & Slots ───────────────────────── */
     $('#rb-date-picker').on('change', function() {
         state.date = $(this).val(); state.slot = null;

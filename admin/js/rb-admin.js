@@ -16,12 +16,17 @@
         var $msg = $('#rb-stripe-status-msg');
         var $badge = $('#rb-stripe-status-badge');
 
+        var mode = $('#rb_stripe_mode').val();
+        var sk = (mode === 'live') ? $('input[name="rb_stripe_live_sk"]').val() : $('input[name="rb_stripe_test_sk"]').val();
+
         $btn.prop('disabled', true).text('⌛ Testing...');
         $msg.text('Connecting to Stripe API...');
 
         $.post(RB_Admin.ajax_url, {
             action: 'rb_test_stripe',
-            nonce:  RB_Admin.nonce
+            nonce:  RB_Admin.nonce,
+            mode:   mode,
+            sk:     sk
         }, function(res) {
             $btn.prop('disabled', false).text('🔌 Test Connection');
             if (res.success) {
@@ -34,8 +39,4 @@
         });
     });
 
-    // Run once on load if on settings page
-    if ($('#rb-test-stripe-btn').length) {
-        $('#rb-test-stripe-btn').trigger('click');
-    }
 })(jQuery);
