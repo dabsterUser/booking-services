@@ -5,18 +5,14 @@ class RB_Stripe {
 
     private static function get_secret_key() {
         $mode = get_option( 'rb_stripe_mode', 'test' );
-        if ( $mode === 'live' ) {
-            return get_option( 'rb_stripe_live_sk', '' );
-        }
-        return get_option( 'rb_stripe_test_sk', '' );
+        $sk = ( $mode === 'live' ) ? get_option( 'rb_stripe_live_sk' ) : get_option( 'rb_stripe_test_sk' );
+        return trim( (string) $sk );
     }
 
     public static function get_publishable_key() {
         $mode = get_option( 'rb_stripe_mode', 'test' );
-        if ( $mode === 'live' ) {
-            return get_option( 'rb_stripe_live_pk', '' );
-        }
-        return get_option( 'rb_stripe_test_pk', '' );
+        $pk = ( $mode === 'live' ) ? get_option( 'rb_stripe_live_pk' ) : get_option( 'rb_stripe_test_pk' );
+        return trim( (string) $pk );
     }
 
     /**
@@ -28,9 +24,10 @@ class RB_Stripe {
      * @return array|WP_Error
      */
     public static function create_payment_intent( $amount, $currency = 'usd', $metadata = [] ) {
+        $mode = get_option( 'rb_stripe_mode', 'test' );
         $secret_key = self::get_secret_key();
         if ( empty( $secret_key ) ) {
-            return new WP_Error( 'no_key', 'Stripe secret key is not configured.' );
+            return new WP_Error( 'no_key', 'Stripe secret key is not configured for ' . $mode . ' mode.' );
         }
 
         // Convert to cents

@@ -26,6 +26,7 @@ class RB_Activator {
   id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
   name varchar(255) NOT NULL DEFAULT '',
   category varchar(100) NOT NULL DEFAULT '',
+  category_id bigint(20) UNSIGNED NOT NULL DEFAULT 0,
   description text NOT NULL,
   steps text NOT NULL,
   benefits text NOT NULL,
@@ -122,6 +123,24 @@ class RB_Activator {
   KEY status (status)
 ) {$charset};" );
 
+        // ── Staff ──────────────────────────────────────────────────
+        dbDelta( "CREATE TABLE {$wpdb->prefix}rb_staff (
+  id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  name varchar(100) NOT NULL DEFAULT '',
+  is_active tinyint(1) NOT NULL DEFAULT 1,
+  created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY  (id)
+) {$charset};" );
+
+        // ── Categories ─────────────────────────────────────────────
+        dbDelta( "CREATE TABLE {$wpdb->prefix}rb_categories (
+  id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  name varchar(255) NOT NULL DEFAULT '',
+  sort_order int(11) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY  (id)
+) {$charset};" );
+
         // ── Blocked times (staff/owner blocks) ─────────────────────
         dbDelta( "CREATE TABLE {$wpdb->prefix}rb_blocked_times (
   id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -130,6 +149,7 @@ class RB_Activator {
   end_time time NOT NULL,
   reason varchar(255) NOT NULL DEFAULT '',
   blocked_by varchar(100) NOT NULL DEFAULT '',
+  staff_id bigint(20) UNSIGNED NOT NULL DEFAULT 0,
   created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY  (id),
   KEY block_date (block_date)
@@ -151,6 +171,23 @@ class RB_Activator {
 ) {$charset};" );
 
         update_option( 'rb_db_version', RB_VERSION );
+
+        // For existing installs: add category_id column if missing in services
+        $cols = $wpdb->get_col( "SHOW COLUMNS FROM {$wpdb->prefix}rb_services LIKE 'category_id'" );
+        if ( empty( $cols ) ) {
+            $wpdb->query( "ALTER TABLE {$wpdb->prefix}rb_services ADD COLUMN category_id bigint(20) UNSIGNED NOT NULL DEFAULT 0 AFTER category" );
+        }
+
+        // For existing installs: add staff_id column if missing in bookings
+        $cols = $wpdb->get_col( "SHOW COLUMNS FROM {$wpdb->prefix}rb_bookings LIKE 'staff_id'" );
+        if ( empty( $cols ) ) {
+            $wpdb->query( "ALTER TABLE {$wpdb->prefix}rb_bookings ADD COLUMN staff_id bigint(20) UNSIGNED NOT NULL DEFAULT 0 AFTER booked_by" );
+        }
+        // Add staff_id to blocked_times if missing
+        $cols = $wpdb->get_col( "SHOW COLUMNS FROM {$wpdb->prefix}rb_blocked_times LIKE 'staff_id'" );
+        if ( empty( $cols ) ) {
+            $wpdb->query( "ALTER TABLE {$wpdb->prefix}rb_blocked_times ADD COLUMN staff_id bigint(20) UNSIGNED NOT NULL DEFAULT 0 AFTER blocked_by" );
+        }
 
         // For existing installs: add thumbnail_url column if missing
         $cols = $wpdb->get_col( "SHOW COLUMNS FROM {$wpdb->prefix}rb_services LIKE 'thumbnail_url'" );
@@ -217,7 +254,7 @@ class RB_Activator {
             [ 'Facial Treatments', 'Korean Facial',                80.00, 60,  15, 'Double cleansing, intensive glass skin hydration layering, sheet masking, and stimulating lymphatic drainage massage.', 'Facial Room', 0, 0 ],
             [ 'Facial Treatments', 'Back Facial',                  80.00, 40,  15, 'Deep steam, exfoliation scrub, extractions for bacne, and a relaxing back massage.', 'Facial Room', 0, 0 ],
             // Consultation
-            [ 'Consultation',      'Consultation + Patch Test',     0.00, 15,  10, 'Free consultation and patch test required for all new laser clients. Includes medical history review.', 'Laser Hair Removal', 1, 1 ],
+            [ 'Consultation',      'Consultation + Patch Test',     0.00, 15,  10, 'Free consultation and patch test required for all new laser clients. Medical history and consent documentation will be completed on-site at the time of your appointment.', 'Laser Hair Removal', 1, 1 ],
         ];
 
         $i = 1;
@@ -276,6 +313,13 @@ class RB_Activator {
         foreach ( $facial_services as $svc ) {
             $wpdb->insert( $srt, [ 'service_id' => $svc->id, 'resource_id' => $facial_id ] );
         }
+
+        // Seed Staff
+        $staff_table = $wpdb->prefix . 'rb_staff';
+        if ( (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$staff_table}" ) === 0 ) {
+            $wpdb->insert( $staff_table, [ 'name' => 'Neelam',   'is_active' => 1 ] );
+            $wpdb->insert( $staff_table, [ 'name' => 'Manpreet', 'is_active' => 1 ] );
+        }
     }
 
     private static function add_default_options() {
@@ -310,7 +354,7 @@ class RB_Activator {
     }
 
     private static function default_terms() {
-        return "BOOKING POLICY\n\n• A $20 CAD booking fee is charged at the time of booking to confirm your appointment.\n• The remaining service balance is due at time of service.\n• We require at least 48 hours notice for cancellations or rescheduling.\n• Less than 48 hours: no rescheduling or cancellation permitted. The $20 booking fee is non-refundable.\n• If you are more than 15 minutes late, your appointment may be shortened or forfeited.\n• No-show will result in forfeiture of the $20 booking fee.\n\nMEDICAL & SAFETY\n\n• New laser clients must complete a free consultation and patch test before treatment.\n• Medical history and consent forms must be submitted at least 24 hours before your appointment.\n• Please notify us of any new medications or skincare actives used within 7 days of your appointment.\n• Our specialists reserve the right to decline treatment if deemed unsafe. The $20 booking fee will be refunded in this case.";
+        return "BOOKING POLICY\n\n• A $20 CAD booking fee is charged at the time of booking to confirm your appointment.\n• The remaining service balance is due at time of service.\n• We require at least 48 hours notice for cancellations or rescheduling.\n• Less than 48 hours: no rescheduling or cancellation permitted. The $20 booking fee is non-refundable.\n• If you are more than 15 minutes late, your appointment may be shortened or forfeited.\n• No-show will result in forfeiture of the $20 booking fee.\n\nMEDICAL & SAFETY\n\n• New laser clients must complete a free consultation and patch test before treatment.\n• Medical history and consent documentation will be completed on-site at the time of your appointment.\n• Please notify us of any new medications or skincare actives used within 7 days of your appointment.\n• Our specialists reserve the right to decline treatment if deemed unsafe. The $20 booking fee will be refunded in this case.";
     }
 
     private static function default_aftercare_laser() {

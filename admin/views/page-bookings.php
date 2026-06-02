@@ -13,7 +13,7 @@
 
 <?php if($bookings): ?>
 <table class="rb-table rb-table-full">
-    <thead><tr><th>ID</th><th>Customer</th><th>Service</th><th>Date & Time</th><th>Booking Fee</th><th>Status</th><th>Medical</th><th>Actions</th></tr></thead>
+    <thead><tr><th>ID</th><th>Customer</th><th>Service</th><th>Staff</th><th>Date & Time</th><th>Booking Fee</th><th>Status</th><th>Medical</th><th>Actions</th></tr></thead>
     <tbody>
     <?php foreach($bookings as $b): ?>
     <tr>
@@ -26,6 +26,20 @@
         <td>
             <?php echo esc_html($b->service_name); ?><br>
             <small class="rb-muted"><?php echo esc_html($b->category??''); ?></small>
+        </td>
+        <td>
+            <?php
+            if ($b->staff_id) {
+                static $staff_names = [];
+                if (!isset($staff_names[$b->staff_id])) {
+                    global $wpdb;
+                    $staff_names[$b->staff_id] = $wpdb->get_var($wpdb->prepare("SELECT name FROM {$wpdb->prefix}rb_staff WHERE id = %d", $b->staff_id));
+                }
+                echo esc_html($staff_names[$b->staff_id] ?? 'Unknown');
+            } else {
+                echo '<span class="rb-hint">Any</span>';
+            }
+            ?>
         </td>
         <td><strong><?php echo esc_html($b->booking_date); ?></strong><br>
             <?php echo esc_html(substr($b->start_time,0,5).' – '.substr($b->end_time,0,5)); ?>

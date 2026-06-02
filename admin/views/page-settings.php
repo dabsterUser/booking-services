@@ -22,10 +22,26 @@
 <h2>💳 Stripe Payment</h2>
 <div class="rb-form-row-group">
     <div class="rb-form-row"><label>Mode</label>
-        <select name="rb_stripe_mode"><option value="test" <?php selected(get_option('rb_stripe_mode'),'test'); ?>>Test</option><option value="live" <?php selected(get_option('rb_stripe_mode'),'live'); ?>>Live</option></select>
+        <select name="rb_stripe_mode" id="rb_stripe_mode">
+            <option value="test" <?php selected(get_option('rb_stripe_mode', 'test'), 'test'); ?>>Test (Simulation)</option>
+            <option value="live" <?php selected(get_option('rb_stripe_mode'), 'live'); ?>>Live (Real Payments)</option>
+        </select>
+        <p class="rb-hint">Currently using <strong><?php echo (get_option('rb_stripe_mode') === 'live') ? 'LIVE' : 'TEST'; ?></strong> keys.</p>
     </div>
     <div class="rb-form-row"><label>Booking Fee per Appointment (CAD)</label><input type="number" name="rb_deposit_amount" min="0" step="0.01" value="<?php echo esc_attr(get_option('rb_deposit_amount','20.00')); ?>"></div>
 </div>
+
+<div class="rb-stripe-status-card">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+        <div>
+            <strong>Status:</strong>
+            <span id="rb-stripe-status-badge" class="rb-badge">Checking...</span>
+        </div>
+        <button type="button" class="button" id="rb-test-stripe-btn">🔌 Test Connection</button>
+    </div>
+    <div id="rb-stripe-status-msg" style="margin-top:8px;font-size:13px;color:#64748b"></div>
+</div>
+
 <h3>🧪 Test Keys</h3>
 <div class="rb-form-row-group">
     <div class="rb-form-row"><label>Test Publishable Key</label><input type="text"     name="rb_stripe_test_pk" value="<?php echo esc_attr(get_option('rb_stripe_test_pk')); ?>" placeholder="pk_test_…"></div>

@@ -10,6 +10,10 @@ class RB_Admin {
 
         add_action( 'admin_post_rb_save_service',          [ $this, 'save_service' ] );
         add_action( 'admin_post_rb_delete_service',        [ $this, 'delete_service' ] );
+        add_action( 'admin_post_rb_save_category',         [ $this, 'save_category' ] );
+        add_action( 'admin_post_rb_delete_category',       [ $this, 'delete_category' ] );
+        add_action( 'admin_post_rb_save_staff',            [ $this, 'save_staff' ] );
+        add_action( 'admin_post_rb_delete_staff',          [ $this, 'delete_staff' ] );
         add_action( 'admin_post_rb_save_settings',         [ $this, 'save_settings' ] );
         add_action( 'admin_post_rb_update_booking',        [ $this, 'update_booking' ] );
         add_action( 'admin_post_rb_admin_booking',         [ $this, 'admin_create_booking' ] );
@@ -28,6 +32,8 @@ class RB_Admin {
         add_submenu_page( 'raman-booking', 'Dashboard',        'Dashboard',        'manage_options', 'raman-booking',        [ $this, 'page_dashboard' ] );
         add_submenu_page( 'raman-booking', 'Services',         'Services',         'manage_options', 'rb-services',          [ $this, 'page_services' ] );
         add_submenu_page( 'raman-booking', 'Add Service',      'Add Service',      'manage_options', 'rb-add-service',       [ $this, 'page_add_service' ] );
+        add_submenu_page( 'raman-booking', 'Categories',       'Categories',       'manage_options', 'rb-categories',        [ $this, 'page_categories' ] );
+        add_submenu_page( 'raman-booking', 'Staff',            'Staff',            'manage_options', 'rb-staff',             [ $this, 'page_staff' ] );
         add_submenu_page( 'raman-booking', 'Bookings',         'Bookings',         'manage_options', 'rb-bookings',          [ $this, 'page_bookings' ] );
         add_submenu_page( 'raman-booking', 'New Booking',      '+ New Booking',    'manage_options', 'rb-new-booking',       [ $this, 'page_new_booking' ] );
         add_submenu_page( 'raman-booking', 'Customers',        'Customers',        'manage_options', 'rb-customers',         [ $this, 'page_customers' ] );
@@ -60,6 +66,7 @@ class RB_Admin {
             RB_Activator::create_tables();
             RB_Activator::seed_services();
             RB_Activator::seed_resources();
+            $this->migrate_categories();
             return;
         }
         // Table exists but empty (e.g. after manual data delete without plugin delete)
@@ -67,6 +74,39 @@ class RB_Admin {
             RB_Activator::seed_services();
             RB_Activator::seed_resources();
         }
+
+        // Always check if migration is needed (column exists but might be unpopulated)
+        $this->migrate_categories();
+    }
+
+    private function migrate_categories() {
+        if ( get_option( 'rb_categories_migrated' ) ) return;
+
+        global $wpdb;
+        $st = $wpdb->prefix . 'rb_services';
+        $ct = $wpdb->prefix . 'rb_categories';
+
+        // Check if ct exists
+        if ( $wpdb->get_var( "SHOW TABLES LIKE '{$ct}'" ) !== $ct ) return;
+
+        // If categories table is empty, populate from services
+        if ( (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$ct}" ) === 0 ) {
+            $cats = $wpdb->get_col( "SELECT DISTINCT category FROM {$st} WHERE category != ''" );
+            foreach ( $cats as $cat ) {
+                $wpdb->insert( $ct, [ 'name' => $cat ] );
+            }
+        }
+
+        // Update category_id in services if it's 0
+        $services = $wpdb->get_results( "SELECT id, category FROM {$st} WHERE category_id = 0" );
+        foreach ( $services as $s ) {
+            $cat_id = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$ct} WHERE name = %s", $s->category ) );
+            if ( $cat_id ) {
+                $wpdb->update( $st, [ 'category_id' => $cat_id ], [ 'id' => $s->id ] );
+            }
+        }
+
+        update_option( 'rb_categories_migrated', 1 );
     }
 
     public function repair_tables() {
@@ -176,6 +216,16 @@ class RB_Admin {
         include RB_PLUGIN_DIR . 'admin/views/page-settings.php';
     }
 
+    public function page_categories() {
+        $notice = sanitize_text_field( $_GET['rb_notice'] ?? '' );
+        include RB_PLUGIN_DIR . 'admin/views/page-categories.php';
+    }
+
+    public function page_staff() {
+        $notice = sanitize_text_field( $_GET['rb_notice'] ?? '' );
+        include RB_PLUGIN_DIR . 'admin/views/page-staff.php';
+    }
+
     public function page_danger_zone() {
         include RB_PLUGIN_DIR . 'admin/views/page-danger-zone.php';
     }
@@ -198,9 +248,17 @@ class RB_Admin {
             }
         }
 
+        global $wpdb;
+        $category_id = absint( $_POST['category_id'] ?? 0 );
+        $category_name = '';
+        if ($category_id) {
+            $category_name = $wpdb->get_var($wpdb->prepare("SELECT name FROM {$wpdb->prefix}rb_categories WHERE id = %d", $category_id));
+        }
+
         $data = [
             'name'                  => $_POST['name'] ?? '',
-            'category'              => $_POST['category'] ?? '',
+            'category'              => $category_name,
+            'category_id'           => $category_id,
             'description'           => $_POST['description'] ?? '',
             'steps'                 => $_POST['steps'] ?? '',
             'benefits'              => $_POST['benefits'] ?? '',
@@ -278,6 +336,7 @@ class RB_Admin {
             'customer_last_name' => sanitize_text_field( $_POST['customer_last_name'] ?? '' ),
             'customer_email'     => sanitize_email( $_POST['customer_email'] ?? '' ),
             'customer_phone'     => sanitize_text_field( $_POST['customer_phone'] ?? '' ),
+            'staff_id'           => absint( $_POST['staff_id'] ?? 0 ),
             'notes'              => sanitize_textarea_field( $_POST['notes'] ?? '' ),
         ];
 
@@ -364,6 +423,58 @@ class RB_Admin {
             'updated_at'     => current_time( 'mysql' ),
         ], [ 'id' => $id ] );
         wp_redirect( admin_url( 'admin.php?page=rb-customers&view=' . $id . '&rb_notice=customer_saved' ) );
+        exit;
+    }
+
+    public function save_category() {
+        check_admin_referer( 'rb_category_nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Unauthorized' );
+        global $wpdb;
+        $wpdb->insert( $wpdb->prefix . 'rb_categories', [
+            'name'       => sanitize_text_field( $_POST['name'] ?? '' ),
+            'sort_order' => absint( $_POST['sort_order'] ?? 0 ),
+        ] );
+        wp_redirect( admin_url( 'admin.php?page=rb-categories&rb_notice=cat_saved' ) );
+        exit;
+    }
+
+    public function delete_category() {
+        $id = absint( $_GET['id'] ?? 0 );
+        check_admin_referer( 'rb_delete_category_' . $id );
+        if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Unauthorized' );
+        global $wpdb;
+        $wpdb->delete( $wpdb->prefix . 'rb_categories', [ 'id' => $id ] );
+        // Also clear category from services
+        $wpdb->update( $wpdb->prefix . 'rb_services', [ 'category_id' => 0, 'category' => '' ], [ 'category_id' => $id ] );
+        wp_redirect( admin_url( 'admin.php?page=rb-categories&rb_notice=cat_deleted' ) );
+        exit;
+    }
+
+    public function save_staff() {
+        check_admin_referer( 'rb_staff_nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Unauthorized' );
+        global $wpdb;
+        $id = absint( $_POST['edit_id'] ?? 0 );
+        $data = [
+            'name'      => sanitize_text_field( $_POST['name'] ?? '' ),
+            'is_active' => ! empty( $_POST['is_active'] ) ? 1 : 0,
+        ];
+        if ( $id ) {
+            $wpdb->update( $wpdb->prefix . 'rb_staff', $data, [ 'id' => $id ] );
+        } else {
+            $wpdb->insert( $wpdb->prefix . 'rb_staff', $data );
+        }
+        wp_redirect( admin_url( 'admin.php?page=rb-staff&rb_notice=staff_saved' ) );
+        exit;
+    }
+
+    public function delete_staff() {
+        $id = absint( $_GET['id'] ?? 0 );
+        check_admin_referer( 'rb_delete_staff_' . $id );
+        if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Unauthorized' );
+        global $wpdb;
+        $wpdb->delete( $wpdb->prefix . 'rb_staff', [ 'id' => $id ] );
+        wp_redirect( admin_url( 'admin.php?page=rb-staff&rb_notice=staff_deleted' ) );
         exit;
     }
 

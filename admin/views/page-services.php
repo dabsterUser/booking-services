@@ -2,7 +2,10 @@
 <div class="wrap rb-admin-wrap">
 <div class="rb-admin-header">
     <h1>🛎️ Services</h1>
-    <a href="<?php echo admin_url('admin.php?page=rb-add-service'); ?>" class="button button-primary">+ Add Service</a>
+    <div>
+        <a href="<?php echo admin_url('admin.php?page=rb-categories'); ?>" class="button button-secondary">📂 Manage Categories</a>
+        <a href="<?php echo admin_url('admin.php?page=rb-add-service'); ?>" class="button button-primary">+ Add Service</a>
+    </div>
 </div>
 
 <?php if ($notice==='service_created'): ?><div class="notice notice-success is-dismissible"><p>✅ Service created!</p></div><?php endif; ?>

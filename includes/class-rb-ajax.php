@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 class RB_Ajax {
 
     public function __construct() {
-        foreach ( ['rb_get_slots','rb_create_booking','rb_create_intent','rb_confirm_payment','rb_lookup_bookings','rb_cancel_by_token','rb_request_reschedule'] as $action ) {
+        foreach ( ['rb_get_slots','rb_create_booking','rb_create_intent','rb_confirm_payment','rb_lookup_bookings','rb_cancel_by_token','rb_request_reschedule','rb_test_stripe'] as $action ) {
             add_action( 'wp_ajax_'.$action,        [ $this, str_replace('rb_','ajax_',$action) ] );
             add_action( 'wp_ajax_nopriv_'.$action, [ $this, str_replace('rb_','ajax_',$action) ] );
         }
@@ -21,7 +21,7 @@ class RB_Ajax {
 
     public function ajax_get_slots() {
         check_ajax_referer( 'rb_nonce', 'nonce' );
-        $slots = RB_Booking::get_available_slots( absint( $_POST['service_id'] ?? 0 ), sanitize_text_field( $_POST['date'] ?? '' ) );
+        $slots = RB_Booking::get_available_slots( absint( $_POST['service_id'] ?? 0 ), sanitize_text_field( $_POST['date'] ?? '' ), absint( $_POST['staff_id'] ?? 0 ) );
         wp_send_json_success( $slots );
     }
 
@@ -30,6 +30,7 @@ class RB_Ajax {
 
         $data = [
             'service_id'          => absint( $_POST['service_id'] ?? 0 ),
+            'staff_id'            => absint( $_POST['staff_id'] ?? 0 ),
             'booking_date'        => sanitize_text_field( $_POST['booking_date'] ?? '' ),
             'start_time'          => sanitize_text_field( $_POST['start_time'] ?? '' ),
             'customer_first_name' => sanitize_text_field( $_POST['customer_first_name'] ?? '' ),
@@ -181,5 +182,39 @@ class RB_Ajax {
         $result     = RB_Stripe::handle_webhook( $payload, $sig_header );
         if ( is_wp_error( $result ) ) return new WP_REST_Response( [ 'error' => $result->get_error_message() ], 400 );
         return new WP_REST_Response( [ 'received' => true ], 200 );
+    }
+
+    /**
+     * AJAX — Test Stripe connection with current keys.
+     */
+    public function ajax_test_stripe() {
+        check_ajax_referer( 'rb_admin_nonce', 'nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Unauthorized' );
+
+        $mode = sanitize_text_field( $_POST['mode'] ?? get_option( 'rb_stripe_mode', 'test' ) );
+        $sk   = sanitize_text_field( $_POST['sk'] ?? '' );
+
+        if ( empty( $sk ) ) {
+            $sk = ( $mode === 'live' ) ? get_option( 'rb_stripe_live_sk' ) : get_option( 'rb_stripe_test_sk' );
+        }
+
+        if ( empty( $sk ) ) {
+            wp_send_json_error( 'Secret key is missing for ' . $mode . ' mode.' );
+        }
+
+        $response = wp_remote_get( 'https://api.stripe.com/v1/account', [
+            'headers' => [ 'Authorization' => 'Bearer ' . $sk ],
+        ] );
+
+        if ( is_wp_error( $response ) ) {
+            wp_send_json_error( $response->get_error_message() );
+        }
+
+        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+        if ( isset( $body['error'] ) ) {
+            wp_send_json_error( $body['error']['message'] );
+        }
+
+        wp_send_json_success( 'Successfully connected to Stripe account: ' . ( $body['settings']['dashboard']['display_name'] ?? $body['id'] ) );
     }
 }

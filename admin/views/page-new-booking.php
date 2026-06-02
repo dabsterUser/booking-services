@@ -23,6 +23,19 @@
         </select>
     </div>
     <div class="rb-form-row">
+        <label>Staff Member</label>
+        <select name="staff_id" id="rb-staff-select">
+            <option value="0">Any Staff</option>
+            <?php
+            global $wpdb;
+            $staff_list = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}rb_staff WHERE is_active = 1");
+            foreach($staff_list as $staff):
+            ?>
+            <option value="<?php echo $staff->id; ?>"><?php echo esc_html($staff->name); ?></option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+    <div class="rb-form-row">
         <label>Date <span class="required">*</span></label>
         <input type="date" name="booking_date" id="rb-admin-date" required min="<?php echo date('Y-m-d'); ?>">
     </div>
@@ -69,11 +82,11 @@
 <script>
 (function($){
     function loadSlots(){
-        var svc=$('#rb-svc-select').val(), date=$('#rb-admin-date').val();
+        var svc=$('#rb-svc-select').val(), date=$('#rb-admin-date').val(), staff=$('#rb-staff-select').val();
         if(!svc||!date){return;}
         $('#rb-admin-slot').html('<option>Loading…</option>');
         $('#rb-slot-hint').text('');
-        $.post(RB_Admin.ajax_url,{action:'rb_admin_get_slots',nonce:RB_Admin.nonce,service_id:svc,date:date},function(r){
+        $.post(RB_Admin.ajax_url,{action:'rb_admin_get_slots',nonce:RB_Admin.nonce,service_id:svc,date:date,staff_id:staff},function(r){
             if(r.success&&r.data.length){
                 var html='<option value="">— Select time —</option>';
                 $.each(r.data,function(_,s){html+='<option value="'+s.start+'">'+s.start+' – '+s.end+'</option>';});
@@ -85,7 +98,7 @@
             }
         });
     }
-    $('#rb-svc-select,#rb-admin-date').on('change',loadSlots);
+    $('#rb-svc-select,#rb-admin-date,#rb-staff-select').on('change',loadSlots);
     $('#rb-lookup-cust').on('click',function(){
         var email=$('#rb-cust-email').val();
         if(!email)return;

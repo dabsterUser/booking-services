@@ -11,12 +11,25 @@ class RB_Service {
     }
 
     public static function get_by_category() {
+        global $wpdb;
+        $ct = $wpdb->prefix . 'rb_categories';
+        $categories = $wpdb->get_results("SELECT * FROM {$ct} ORDER BY sort_order ASC, name ASC");
+
         $all  = self::get_all();
         $cats = [];
-        foreach ( $all as $s ) {
-            $cats[ $s->category ][] = $s;
+
+        // Initialize all categories (even if empty)
+        foreach ($categories as $cat) {
+            $cats[$cat->name] = [];
         }
-        return $cats;
+
+        foreach ( $all as $s ) {
+            $cat_name = $s->category ?: 'Uncategorized';
+            $cats[ $cat_name ][] = $s;
+        }
+
+        // Remove empty categories if desired, or keep them.
+        return array_filter($cats);
     }
 
     public static function get( $id ) {
@@ -52,6 +65,7 @@ class RB_Service {
         return [
             'name'                  => sanitize_text_field( $d['name'] ),
             'category'              => sanitize_text_field( $d['category'] ?? 'General' ),
+            'category_id'           => absint( $d['category_id'] ?? 0 ),
             'description'           => sanitize_textarea_field( $d['description'] ?? '' ),
             'steps'                 => sanitize_textarea_field( $d['steps'] ?? '' ),
             'benefits'              => sanitize_textarea_field( $d['benefits'] ?? '' ),

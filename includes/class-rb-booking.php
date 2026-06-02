@@ -41,7 +41,7 @@ class RB_Booking {
     /**
      * Get available slots — enforces business hours, existing bookings, blocked times, AND resource constraints.
      */
-    public static function get_available_slots( $service_id, $date ) {
+    public static function get_available_slots( $service_id, $date, $staff_id = 0 ) {
         global $wpdb;
         $service = RB_Service::get( $service_id );
         if ( ! $service ) return [];
@@ -68,19 +68,19 @@ class RB_Booking {
         $end_ts   = strtotime( "{$date} {$biz_end}" );
         $now_ts   = time();
 
-        // Existing bookings for this service
-        $bt = $wpdb->prefix . 'rb_bookings';
-        $existing = $wpdb->get_results( $wpdb->prepare(
-            "SELECT start_time, buffer_end_time FROM {$bt}
-             WHERE service_id = %d AND booking_date = %s AND status NOT IN ('cancelled','refused')",
-            $service_id, $date
-        ) );
+        // We will now rely primarily on RB_Resource::check_availability which handles both resources and staff.
+        // We do NOT filter by service-level overlapping here because multiple staff can perform the same service at once.
+        $existing = [];
 
         // Blocked times
         $blt = $wpdb->prefix . 'rb_blocked_times';
-        $blocked = $wpdb->get_results( $wpdb->prepare(
-            "SELECT start_time, end_time FROM {$blt} WHERE block_date = %s", $date
-        ) );
+        $blocked_sql = "SELECT start_time, end_time FROM {$blt} WHERE block_date = %s";
+        if ($staff_id > 0) {
+            $blocked_sql .= $wpdb->prepare(" AND (staff_id = 0 OR staff_id = %d)", $staff_id);
+        } else {
+            $blocked_sql .= " AND staff_id = 0";
+        }
+        $blocked = $wpdb->get_results( $wpdb->prepare($blocked_sql, $date) );
 
         $slots = [];
         for ( $ts = $start_ts; $ts + $block_min * 60 <= $end_ts; $ts += $interval * 60 ) {
@@ -108,7 +108,7 @@ class RB_Booking {
             if ( ! $ok ) continue;
 
             // Check resource constraints
-            $resource_check = RB_Resource::check_availability( $service_id, $date, $s_time, $e_time );
+            $resource_check = RB_Resource::check_availability( $service_id, $date, $s_time, $e_time, $staff_id );
             if ( is_wp_error( $resource_check ) ) continue;
 
             $slots[] = [ 'start' => $s_time, 'end' => $e_time, 'block_end' => $blk_end ];
@@ -163,6 +163,7 @@ class RB_Booking {
 
         $row = [
             'service_id'      => absint( $service->id ),
+            'staff_id'        => absint( $data['staff_id'] ?? 0 ),
             'customer_id'     => absint( $customer_id ),
             'customer_name'   => sanitize_text_field( trim( ( $data['customer_first_name'] ?? '' ) . ' ' . ( $data['customer_last_name'] ?? '' ) ) ),
             'customer_email'  => sanitize_email( $data['customer_email'] ),
