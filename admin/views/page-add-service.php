@@ -35,9 +35,14 @@
                 </div>
                 <div class="rb-form-row rb-col-1">
                     <label>Category</label>
-                    <select name="category">
-                        <?php foreach(['Laser Hair Removal','Laser Combo Packages','Facial Treatments','Consultation','Other'] as $c): ?>
-                        <option value="<?php echo $c; ?>" <?php selected($service->category ?? '', $c); ?>><?php echo $c; ?></option>
+                    <select name="category_id">
+                        <option value="0">— Uncategorized —</option>
+                        <?php
+                        global $wpdb;
+                        $cats = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}rb_categories ORDER BY sort_order ASC, name ASC");
+                        foreach($cats as $c):
+                        ?>
+                        <option value="<?php echo $c->id; ?>" <?php selected($service->category_id ?? 0, $c->id); ?>><?php echo esc_html($c->name); ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>

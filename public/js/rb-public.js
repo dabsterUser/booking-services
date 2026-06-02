@@ -3,7 +3,7 @@
     'use strict';
 
     var state = {
-        service: null, date: null, slot: null,
+        service: null, staff: { id: 0, name: 'Any Staff' }, date: null, slot: null,
         bookingId: null, stripe: null, cardElement: null, clientSecret: null,
     };
 
@@ -44,7 +44,7 @@
             is_free:  $row.data('free'),
             requires_patch: $row.data('patch'),
         };
-        showStep(2);
+        showStep('1-5');
         $('#rb-selected-banner').html(
             '🛎️ <strong>' + state.service.name + '</strong> — ' + state.service.duration + ' min' +
             ( state.service.buffer > 0 ? ' + ' + state.service.buffer + ' min buffer' : '' ) +
@@ -58,6 +58,20 @@
         $('#rb-slots-wrap, #rb-no-slots').addClass('rb-hidden');
     });
 
+    /* ── Step 1.5: Staff Selection ─────────────────── */
+    $(document).on('click', '.rb-staff-card', function() {
+        $('.rb-staff-card').removeClass('rb-staff-selected');
+        $(this).addClass('rb-staff-selected');
+        state.staff = {
+            id:   $(this).data('id'),
+            name: $(this).find('.rb-staff-name').text()
+        };
+    });
+
+    $('#rb-proceed-to-2').on('click', function() {
+        showStep(2);
+    });
+
     /* ── Step 2: Date & Slots ───────────────────────── */
     $('#rb-date-picker').on('change', function() {
         state.date = $(this).val(); state.slot = null;
@@ -65,7 +79,7 @@
         $('#rb-slots-placeholder').addClass('rb-hidden');
         if (!state.date) return;
         $('#rb-slots-loading').removeClass('rb-hidden');
-        $.post(RB.ajax_url, { action:'rb_get_slots', nonce:RB.nonce, service_id:state.service.id, date:state.date }, function(res) {
+        $.post(RB.ajax_url, { action:'rb_get_slots', nonce:RB.nonce, service_id:state.service.id, date:state.date, staff_id:state.staff.id }, function(res) {
             $('#rb-slots-loading').addClass('rb-hidden');
             if (res.success && res.data.length) {
                 var html = '';
@@ -105,6 +119,7 @@
             action:               'rb_create_booking',
             nonce:                RB.nonce,
             service_id:           state.service.id,
+            staff_id:             state.staff.id,
             booking_date:         state.date,
             start_time:           state.slot.start,
             customer_first_name:  $('#rb-first-name').val(),

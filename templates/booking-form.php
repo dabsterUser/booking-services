@@ -2,7 +2,10 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 $preselect_id = isset( $preselect_id ) ? (int) $preselect_id : 0;
 $by_category  = [];
-foreach ( $services as $s ) $by_category[ $s->category ][] = $s;
+foreach ( $services as $s ) {
+    $cat_name = $s->category ?: 'Uncategorized';
+    $by_category[ $cat_name ][] = $s;
+}
 
 // Per-service image: use uploaded thumbnail, fall back to category placeholder
 $fallback_images = [
@@ -77,6 +80,44 @@ $fallback_images = [
         <?php endforeach; ?>
 
     </div><!-- #rb-step-1 -->
+
+    <!-- Step 1.5: Choose Staff -->
+    <div class="rb-step rb-hidden" id="rb-step-1-5">
+        <div class="rb-flow-wrap">
+            <div class="rb-progress">
+                <div class="rb-progress-step rb-prog-done"><div class="rb-prog-dot">✓</div><span>Service</span></div>
+                <div class="rb-progress-line rb-prog-line-done"></div>
+                <div class="rb-progress-step rb-prog-active"><div class="rb-prog-dot">1.5</div><span>Staff</span></div>
+                <div class="rb-progress-line"></div>
+                <div class="rb-progress-step"><div class="rb-prog-dot">2</div><span>Date &amp; Time</span></div>
+                <div class="rb-progress-line"></div>
+                <div class="rb-progress-step"><div class="rb-prog-dot">3</div><span>Details</span></div>
+            </div>
+
+            <div class="rb-panel-heading">👩‍⚕️ Choose a Staff Member</div>
+            <div class="rb-staff-grid">
+                <?php
+                global $wpdb;
+                $staff_list = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}rb_staff WHERE is_active = 1");
+                ?>
+                <button type="button" class="rb-staff-card rb-staff-selected" data-id="0">
+                    <div class="rb-staff-avatar">👥</div>
+                    <div class="rb-staff-name">Any Staff</div>
+                </button>
+                <?php foreach($staff_list as $staff): ?>
+                <button type="button" class="rb-staff-card" data-id="<?php echo $staff->id; ?>">
+                    <div class="rb-staff-avatar">👩‍⚕️</div>
+                    <div class="rb-staff-name"><?php echo esc_html($staff->name); ?></div>
+                </button>
+                <?php endforeach; ?>
+            </div>
+
+            <div class="rb-step-nav">
+                <button type="button" class="rb-btn rb-btn-back" id="rb-back-to-1">← Back to Services</button>
+                <button type="button" class="rb-btn rb-btn-primary" id="rb-proceed-to-2">Continue →</button>
+            </div>
+        </div>
+    </div>
 
     <!-- ═══ STEP 2: Date & Time ═══ -->
     <div class="rb-step rb-hidden" id="rb-step-2">
@@ -216,7 +257,7 @@ $fallback_images = [
                     </div>
                     <div class="rb-policy-item">
                         <span class="rb-policy-icon">📄</span>
-                        <span>Medical history &amp; consent forms must be submitted at least <strong>24 hours before</strong> your appointment.</span>
+                        <span>Medical history and consent documentation will be completed on-site at the time of your appointment.</span>
                     </div>
                 </div>
                 <label class="rb-agree-row">
@@ -299,7 +340,7 @@ $fallback_images = [
                 <div class="rb-confirmed-card" id="rb-confirm-details"></div>
 
                 <div class="rb-confirmed-reminders">
-                    <div class="rb-reminder-item">📋 Please submit your <strong>medical history &amp; consent form</strong> at least 24 hours before your appointment.</div>
+                    <div class="rb-reminder-item">📋 Medical history and consent documentation will be completed on-site at the time of your appointment.</div>
                     <div class="rb-reminder-item">⏰ You'll receive an <strong>email reminder</strong> 24 hours before your visit.</div>
                 </div>
             </div>

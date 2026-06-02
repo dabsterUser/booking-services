@@ -29,9 +29,10 @@ class RB_Resource {
      * @param string $date        Y-m-d
      * @param string $start_time  H:i
      * @param string $end_time    H:i  (service end, WITHOUT buffer)
+     * @param int    $staff_id    Optional staff ID
      * @return true|WP_Error  true = available, WP_Error = resource conflict message
      */
-    public static function check_availability( $service_id, $date, $start_time, $end_time ) {
+    public static function check_availability( $service_id, $date, $start_time, $end_time, $staff_id = 0 ) {
         global $wpdb;
         $bt  = $wpdb->prefix . 'rb_bookings';
         $st  = $wpdb->prefix . 'rb_services';
@@ -65,12 +66,29 @@ class RB_Resource {
                 return new WP_Error(
                     'resource_conflict',
                     sprintf(
-                        '"%s" is not available at this time — the %s is already in use.',
-                        get_the_title(), $resource->name
+                        'This service is not available at this time — the %s is already in use.',
+                        $resource->name
                     )
                 );
             }
         }
+
+        // Also check staff specifically if staff_id is provided
+        if ($staff_id > 0) {
+            $overlapping_staff = $wpdb->get_var( $wpdb->prepare(
+                "SELECT COUNT(*) FROM {$bt}
+                 WHERE staff_id = %d
+                   AND booking_date = %s
+                   AND status NOT IN ('cancelled','refused')
+                   AND start_time < %s
+                   AND end_time > %s",
+                $staff_id, $date, $end_time, $start_time
+            ) );
+            if ( (int) $overlapping_staff > 0 ) {
+                return new WP_Error('staff_conflict', 'The selected staff member is already booked at this time.');
+            }
+        }
+
         return true;
     }
 

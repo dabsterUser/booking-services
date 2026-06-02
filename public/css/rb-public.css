@@ -476,6 +476,14 @@
     box-shadow: 0 1px 4px rgba(0,0,0,.05);
 }
 
+/* Staff Selection */
+.rb-staff-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin: 20px 0; }
+.rb-staff-card { background: #fff; border: 2px solid var(--rb-border); border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; transition: all 0.2s; }
+.rb-staff-card:hover { border-color: var(--rb-primary); background: #f8fafc; }
+.rb-staff-card.rb-staff-selected { border-color: var(--rb-primary); background: #eff6ff; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+.rb-staff-avatar { font-size: 32px; margin-bottom: 8px; }
+.rb-staff-name { font-weight: 600; color: #1e293b; }
+
 .rb-panel-heading {
     font-size: 14px;
     font-weight: 700;

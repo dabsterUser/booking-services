@@ -61,7 +61,7 @@
         <p>This will permanently delete:</p>
         <ul>
             <li>All <strong>bookings</strong> and booking history</li>
-            <li>All <strong>customer profiles</strong>, medical history &amp; consent forms</li>
+            <li>All <strong>customer profiles</strong>, Medical history and consent documentation</li>
             <li>All <strong>services</strong> and service settings</li>
             <li>All <strong>blocked time slots</strong> and reschedule requests</li>
             <li>All <strong>plugin settings</strong> including Stripe keys</li>
